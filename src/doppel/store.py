@@ -61,6 +61,16 @@ class Store:
     def unit(self, uid: str):
         return self.db.execute("SELECT * FROM units WHERE id=?", (uid,)).fetchone()
 
+    def context_before(self, unit, chars: int = 400) -> str:
+        """The end of what someone else said just before this unit, in the same source. Context, not evidence."""
+        try:
+            r = self.db.execute("SELECT text FROM units WHERE source_id=? AND author!='self' AND rowid<"
+                                "(SELECT rowid FROM units WHERE id=?) AND rowid>=(SELECT rowid FROM units WHERE id=?)-2 "
+                                "ORDER BY rowid DESC LIMIT 1", (unit["source_id"], unit["id"], unit["id"])).fetchone()
+        except sqlite3.Error:
+            return ""
+        return ("…" + r["text"][-chars:].replace("\n", " ")) if r else ""
+
     def pending_units(self, author: str | None = "self", limit: int = 100000):
         q = "SELECT * FROM units WHERE extracted=0 AND held_out=0"
         args: list = []

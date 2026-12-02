@@ -27,8 +27,10 @@ TASKS = {
     "decide": ("A decision I am facing:\n{input}\n\nPredict what I would choose. Give: the choice; the reasons in my terms; "
                "which past decision or rule it follows (by record number); and how sure you are (high, medium or low). "
                "If nothing on record resembles this, say that and answer from my rules of judgement alone, marked low."),
-    "draft": ("Write this as me, in my voice:\n{input}\n\nMatch the voice samples. Use only facts on record; "
-              "mark anything you had to assume with [check]."),
+    "draft": ("Write this as me, in my voice:\n{input}\n\nFirst work out, silently, my habits from the voice samples: language, "
+              "sentence length, how I open and close, how polite I am, punctuation, what I never do. Then write it so that it "
+              "could not be told apart from the samples. Do not make it more polite, complete or organised than my real writing, "
+              "and keep it about as long as I would. Use only facts on record; mark anything you had to assume with [check]."),
     "critique": ("Review the following the way I would, using my rules of judgement and preferences. "
                  "Say what I would object to and what I would accept, most important first.\n\n{input}"),
 }
@@ -48,6 +50,9 @@ def run(task: str, text: str, store: Store, graph: Graph, cfg: dict | None = Non
         items = retrieve.precedents(graph, text, k // 2) + retrieve.retrieve(store, graph, text, mode, k // 2)
     elif task in ("draft", "critique"):
         items = retrieve.retrieve(store, graph, text, mode, k // 2)
+        if task == "draft":       # voice samples were the largest single lever on sounding like the owner (research/, section 4)
+            items += [{"id": "node:" + n["id"], "kind": "node", "units": [], "score": 0,
+                       "text": "voice sample: " + n["text"][:500]} for n in graph.nodes("StyleSample")[:10] if n.get("text")]
         items += [{"id": "node:" + n["id"], "kind": "node", "units": [], "score": 0,
                    "text": retrieve._node_line(n)} for n in (graph.nodes("Principle") + graph.nodes("Preference"))[:10]]
     else:

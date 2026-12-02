@@ -17,6 +17,7 @@ DEFAULTS = {
     "llm": "auto",                  # "auto", "claude-cli", "anthropic", "none"
     "model": "claude-opus-5-5",
     "language": "auto",
+    "workers": 4,                   # model calls in flight during `doppel structure`
 }
 
 

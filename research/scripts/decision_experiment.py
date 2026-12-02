@@ -58,6 +58,37 @@ Question for this person: {question}
 Is there anything in the card or records that answers this? Reply as JSON: {{"on_record": true | false, "answer": "one sentence in the first person, or an empty string if not on record"}}"""
 
 
+FREE = """<persona_card>
+{card}
+</persona_card>
+
+<records>
+{records}
+</records>
+
+Situation this person faced:
+{situation}
+
+What did this person decide to do? Reply as JSON: {{"prediction": "one or two sentences, concrete", "confidence": "high" | "medium" | "low"}}"""
+JUDGE = """Grade a prediction of what a person decided. Be strict and judge only the substance of the choice.
+Situation: {situation}
+What the person actually chose: {gold}
+Prediction: {pred}
+2 = same choice. 1 = partly the same, or right direction but missing the distinctive point. 0 = a different choice, or too vague to tell.
+Reply as JSON: {{"score": 0}}"""
+
+
+def one_free(job):
+    kind, item, cond, card, records, cfg = job
+    try:
+        out = llm.complete_json(FREE.format(card=card or "(none)", records=records, situation=item["situation"]), SYSTEM, cfg)
+        v = llm.complete_json(JUDGE.format(situation=item["situation"], gold=item["options"][item["answer_index"]],
+                                           pred=out.get("prediction", "")), "You are a strict grader. Reply with JSON only.", cfg)
+        return cond, {"score": int(v.get("score", 0)), "conf": out.get("confidence", ""), "item": item["id"]}
+    except (llm.LLMUnavailable, ValueError, TypeError) as e:
+        return cond, {"error": str(e)[:80]}
+
+
 def one(job):
     kind, item, cond, card, records, cfg = job
     try:
@@ -77,6 +108,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("items"); ap.add_argument("--fake"); ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--workers", type=int, default=8); ap.add_argument("--conds", default=",".join(CONDS))
+    ap.add_argument("--free", action="store_true", help="free-text prediction graded by a blind judge, no options shown")
     ap.add_argument("--no-abstain", action="store_true"); ap.add_argument("--per-item", help="write per-item outcomes here (local file)")
     a = ap.parse_args()
     cfg, store, graph = config.load(), Store(), open_graph()
@@ -89,6 +121,20 @@ def main():
         for cond in conds:
             card, recs = evals.context_for(q, cond, store, graph, k=10)
             jobs.append(("decision", it, cond, card, retrieve.render(recs), cfg))
+    if a.free:
+        with ThreadPoolExecutor(a.workers) as ex:
+            res = list(ex.map(one_free, jobs))
+        table = {}
+        for cond in conds:
+            r = [x for c, x in res if c == cond and "score" in x]
+            hi = [x for x in r if x["conf"] == "high"]
+            table[cond] = {"mean score (0-1)": round(sum(x["score"] for x in r) / (2 * max(1, len(r))), 3),
+                           "same choice": round(sum(x["score"] == 2 for x in r) / max(1, len(r)), 3),
+                           "different choice": round(sum(x["score"] == 0 for x in r) / max(1, len(r)), 3),
+                           "confident n": len(hi), "same choice when confident": round(sum(x["score"] == 2 for x in hi) / len(hi), 3) if hi else None,
+                           "n": len(r), "errors": sum(1 for c, x in res if c == cond and "error" in x)}
+        print(json.dumps({"mode": "free text, blind judge", "items": len(items), "results": table}, ensure_ascii=False, indent=1))
+        return
     probes = [] if a.no_abstain else [{"question": it["recall_question"], "real": True, "id": it["id"]} for it in items[:12]]
     if a.fake:
         probes += [{"question": q, "real": False} for q in json.load(open(a.fake, encoding="utf-8"))]

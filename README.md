@@ -131,7 +131,9 @@ repository contains no personal data, and its tests run on a fictional person.
 ## Limits
 
 - The clone is as good as what you wrote down. Areas you never write about are empty until you answer `doppel interview`.
-- Without a model, extraction is pattern-based and misses most of what a careful reader would find.
+- Extraction is the weakest part. With a model, one pass found under half of the decisions a careful review found in the same
+  text ([research](research/README.md), section 5). Without a model it is pattern-based and coarser still.
+- Drafts fooled a judge 43% of the time against real messages (50% would be indistinguishable), measured on chat messages only.
 - Retrieval was tuned on one person's graph (mostly Korean, mostly work decisions). Neural embeddings were not tested.
 - A prediction of what you would choose is advice to you, not a decision. The bundled agents stop before anything irreversible.
 

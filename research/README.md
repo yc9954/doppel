@@ -14,7 +14,13 @@ Short version:
 4. Records make the clone *certain* more than they make it *right* on easy questions. Our decision test was too easy to
    separate structures on accuracy (a clone that knows nothing scored about 80%); what it did show is that with a graph the clone answers real questions about the person 92% of the time
    against 42% with chunk search, and none of the structures invented answers to made-up ones.
-5. What files contain is narrow. Completing a person needs questions, and the questions need to be planned, not just ranked.
+5. Asked for free-text predictions instead of multiple choice, the structures do separate: the clone names the same choice 13%
+   of the time with no records or with chunk search, 20% with the graph, 28% with graph and text.
+6. Voice comes from samples. Without them 3% of drafts passed for the owner's writing; with ten samples and an instruction not
+   to tidy up, 43% did (50% would be indistinguishable).
+7. Extraction is now the weakest link, not retrieval. doppel's own single-pass extraction recovers under half of the decisions
+   a careful multi-pass review found in the same text.
+8. What files contain is narrow. Completing a person needs questions, and the questions need to be planned, not just ranked.
 
 ## 1. The shape of the ontology
 
@@ -135,15 +141,80 @@ confident predictions with the graph, every one of them correct in both runs (15
 wrong, the order is hybrid 7, graph 6, chunks 4, card 4. Ten items chosen by one condition's failures is a small and biased
 sample (any other condition looks better on them by regression alone), so read the order, not the sizes.
 
+### A harder test: free-text prediction
+
+Same 54 items, no options shown. The clone states what the person decided; a judge that sees only the situation, the real
+choice and the prediction grades it 2 (same choice), 1 (partly) or 0 (different or too vague).
+
+| Structure | Mean score (0–1) | Same choice | Different choice |
+|---|---|---|---|
+| none | 0.39 | 13% | 35% |
+| persona card | 0.44 | 13% | 26% |
+| card + chunk search | 0.45 | 13% | 22% |
+| card + graph | 0.51 | 20% | 19% |
+| card + graph + text (shipped) | **0.52** | **28%** | 24% |
+
+Here the order is clean. The card and chunk search make predictions less wrong but do not make them right more often; exact
+hits come only with the graph, and most with graph plus text. 54 items is still a small sample (a difference of 13% and 28% is
+about 7 and 15 items), and one judge model graded everything. Stated confidence was not reliable in this format (with the shipped
+structure, 5 of 8 "high" predictions were exact), unlike in multiple choice.
+
 **What this means for the design.** The persona card carries the stable part (rules, preferences, voice) and is always in
 context; the graph supplies precedents per question; the prompt tells the clone to report confidence by whether a close precedent
 exists. That is the structure `doppel decide` uses.
 
-**What a better test needs.** Items where the person's choice differs from the sensible default. Model-written distractors are
-too easy to rule out. `doppel eval` builds its decision questions from the graph without multiple choice and has a judge compare
-the predicted choice with the real one, which is harder, at the price of trusting a judge.
+**On testing.** Multiple choice with model-written distractors is too easy to rule out; free text graded by a judge is harder and
+separates structures, at the price of trusting the judge. `doppel eval` uses the free-text form. A stronger benchmark would use
+only choices that differ from the sensible default.
 
-## 4. Completing the person: questions
+## 4. Voice
+
+**Setup.** 30 short messages the person really wrote were held out and each reduced by a model to a neutral statement of intent.
+The clone rewrote each intent under three structures. A judge saw eight other real messages as reference and two candidates, the
+real message and the draft, in random order, and picked the real one. `fooled` is how often it picked the draft.
+
+| Structure | Fooled the judge | Draft length / real length (median) |
+|---|---|---|
+| no samples | 3% | 3.2× |
+| ten real samples in the prompt | 37% | 1.2× |
+| ten samples + "work out their habits first; do not make it more polite, complete or organised" (shipped) | 43% | 1.2× |
+
+**Reading.** Without samples the draft is recognisable almost every time, and length alone gives it away: a model writes three
+times as much as this person does. Verbatim samples do nearly all the work; telling the model not to tidy up adds a little
+(2 of 30 items, within noise). 43% is close to, not at, the 50% of an indistinguishable writer.
+
+**In the product.** `StyleSample` nodes are kept verbatim, four go into the persona card, and `doppel draft` adds up to ten more
+with the instruction above. **Caveat:** the person's only recorded writing was messages to AI assistants, so this measures that
+register. Nothing here says whether the clone can write their e-mail or public posts; `doppel gaps` asks for samples in other
+registers for that reason.
+
+## 5. Extraction: the product's own path on real text
+
+Everything above used a graph built earlier by a slow, multi-pass, model-assisted review. The product has to build its graph in
+one pass. We ran `doppel structure` (model extraction) on 210 real messages: 60 known to carry one of the test decisions, 150 at
+random.
+
+| | First prompt | Revised prompt (shipped) |
+|---|---|---|
+| Nodes / relationships | 132 / 146 | 143 / 181 |
+| Relationships with a quote found verbatim in the cited message | 143 of 146 | 176 of 181 |
+| Share that fell outside the core relationships (`RELATES_TO`) | 5.5% | 0.6% |
+| Decision nodes | 5 | 46 |
+| Of 60 messages known to carry a decision: a Decision extracted | 5 | 25 |
+| … any fact extracted | 32 | 38 |
+| Paraphrased question finds the right record (hit@10) | 0.27 | 0.32 |
+
+**Reading.** Precision was good from the start: quotes are real, the closed vocabulary holds. Recall of decisions was terrible.
+The first prompt told the model to skip "one-off instructions", and in conversations with an assistant a person's decisions *are*
+instructions and corrections ("no, do it the other way"). Saying so in the prompt took decisions from 5 to 46. It is still under
+half of what the careful review found, and retrieval on the extracted graph reaches 0.32 where the reviewed graph reaches 0.87.
+
+So the ranking of problems is: extraction first, then everything else. Known causes still open: each message was read without
+the conversation around it (the sample had no assistant turns; the product now passes the preceding assistant line as context,
+untested here); messages were cut at 2,000 characters; decisions were rarely linked to the project they concern, which is what
+graph retrieval leans on; only 8 of the 46 decisions came with a reason.
+
+## 6. Completing the person: questions
 
 Run on the mapped graph, the gap finder reported 1,653 gaps: 7 empty areas (identity, people, taste, voice), 815 missing links,
 829 missing details. Three things were learned by reading its output.
@@ -160,12 +231,13 @@ Run on the mapped graph, the gap finder reported 1,653 gaps: 7 empty areas (iden
 The questions that pay most for a clone are the ones whose answer carries a reason or a condition: 163 of 800 decisions had a
 choice but no reason, and all 138 rules of judgement lacked the condition under which they apply.
 
-## 5. What we would do next
+## 7. What we would do next
 
 - A decision benchmark of counter-intuitive choices, written from the person's corrections ("no, not that, because…").
 - Embedding retrieval over nodes, compared against the n-gram ranker, with a local model.
-- Measure extraction itself: build the graph with doppel from raw text and compare with a hand-checked graph.
-- Voice. Nothing here measures whether drafts sound like the person; the subject had no unassisted writing on record.
+- Extraction recall: read each message with its conversation, add a second pass over messages that yielded nothing, link every
+  decision to its project, and measure against the reviewed graph again.
+- Voice in registers other than chat, once the person supplies samples.
 
 ## Reproducing
 
@@ -173,6 +245,8 @@ choice but no reason, and all 138 rules of judgement lacked the condition under 
 export DOPPEL_HOME=~/.doppel
 python research/scripts/retrieval_experiment.py test-items.json     # A needs test items; B runs without
 python research/scripts/decision_experiment.py test-items.json --fake made-up-questions.json
+python research/scripts/decision_experiment.py test-items.json --free     # free text, blind judge
+python research/scripts/voice_experiment.py
 ```
 
 `test-items.json` is a list of `{id, recall_question, situation, options[3], answer_index, usable}` where `id` is a Decision node

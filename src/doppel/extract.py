@@ -23,10 +23,17 @@ Rules
 - modality says how we know: "stated" when the owner says it outright; "requested" when they only ask for something \
 (asking is not doing); "planned" for intentions; "hypothesized" for guesses; "inferred" when you derive it. \
 Never mark a request, plan or target as a finished result.
-- Decision nodes: fill situation, choice, alternatives (list) and rationale. Leave rationale empty unless the owner gives the reason.
+- Decisions are the most valuable thing to capture, and in chat with an assistant they rarely look like "I decided". \
+They look like instructions and corrections: "no, do X instead of Y", picking one of several options, rejecting a proposal, \
+setting a limit, changing direction. Each of these is a Decision the owner made. Record it: `situation` (what was being worked on \
+and what was at issue), `choice` (what they picked, in plain words), `alternatives` (what they rejected, if visible), \
+`rationale` (only if the owner gives the reason; otherwise leave it empty). The DECIDED relationship is "stated": they did choose. \
+Whether the thing was then built is a separate fact. Link each Decision to what it concerns with ABOUT.
+- When a correction reveals a standing rule ("always...", "never...", "I keep telling you..."), also record the Principle or Preference.
+- A line marked "context" is what the assistant had just said. Use it to understand the situation; never as evidence about the owner.
 - Principle and Preference nodes: put the rule in `statement`, in the owner's words where possible, with the `condition` under which it applies.
 - Keep 1-3 passages that show how the owner writes as StyleSample nodes (verbatim `text`, plus `register`: casual, work or public).
-- Skip noise: shell commands, error logs, one-off instructions with no lasting meaning.
+- Skip only true noise: pasted logs, shell output, greetings, "continue", "ok".
 - Names: use the fullest name seen. Do not invent descriptions.
 
 Reply with JSON only:
@@ -76,26 +83,37 @@ def apply(graph: Graph, data: dict, valid_units: set[str] | None = None) -> tupl
 
 
 def extract_llm(store: Store, graph: Graph, cfg: dict, limit: int, progress=None) -> dict:
+    """Model calls run several at a time; writing to the graph stays on this thread, in order."""
+    from concurrent.futures import ThreadPoolExecutor
     system = SYSTEM.format(schema=ontology.describe())
     units = store.pending_units("self", limit)
     out = {"units": 0, "nodes": 0, "edges": 0, "failed_batches": 0}
-    for batch in _batches(units):
-        body = "\n\n".join(f"[{u['id']}] ({u['kind']}, {u['ts'] or 'undated'})\n{u['text'][:3000]}" for u in batch)
+
+    def call(batch):
+        parts = []
+        for u in batch:
+            before = store.context_before(u)
+            ctx = f"context (assistant, just before): {before}\n" if before else ""
+            parts.append(f"[{u['id']}] ({u['kind']}, {u['ts'] or 'undated'})\n{ctx}{u['text'][:3000]}")
+        body = "\n\n".join(parts)
         try:
-            data = llm.complete_json("Units written by the owner:\n\n" + body, system, cfg)
-            n, e = apply(graph, data, {u["id"] for u in batch})
+            return batch, llm.complete_json("Units written by the owner:\n\n" + body, system, cfg), None
         except (llm.LLMUnavailable, ValueError) as err:
-            out["failed_batches"] += 1
+            return batch, None, err
+
+    with ThreadPoolExecutor(max(1, int(cfg.get("workers", 4)))) as pool:
+        for batch, data, err in pool.map(call, _batches(units)):
+            if err is not None:
+                out["failed_batches"] += 1
+                if progress:
+                    progress(f"batch failed: {err}")
+                continue
+            n, e = apply(graph, data, {u["id"] for u in batch})
+            store.mark_extracted([u["id"] for u in batch])
+            store.commit()
+            out["units"] += len(batch); out["nodes"] += n; out["edges"] += e
             if progress:
-                progress(f"batch failed: {err}")
-            if isinstance(err, llm.LLMUnavailable):
-                break
-            continue
-        store.mark_extracted([u["id"] for u in batch])
-        store.commit()
-        out["units"] += len(batch); out["nodes"] += n; out["edges"] += e
-        if progress:
-            progress(f"{out['units']}/{len(units)} units -> {out['nodes']} nodes, {out['edges']} relationships")
+                progress(f"{out['units']}/{len(units)} units -> {out['nodes']} nodes, {out['edges']} relationships")
     return out
 
 
