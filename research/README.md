@@ -11,8 +11,8 @@ Short version:
    connected facts. This is why doppel stores a graph and does not ship an AutoRAG-style chunk pipeline as its main path.
 3. Three details did most of the work in graph retrieval: character n-gram BM25, neighbour names in each node's search text, and
    pulling in shared hubs. A common default (rank fusion of graph and text results) made things worse.
-4. Records make the clone *certain* more than they make it *right* on easy questions. Our first decision test was too easy to
-   separate structures; what it did show is that with a graph the clone answers real questions about the person 92% of the time
+4. Records make the clone *certain* more than they make it *right* on easy questions. Our decision test was too easy to
+   separate structures on accuracy (a clone that knows nothing scored about 80%); what it did show is that with a graph the clone answers real questions about the person 92% of the time
    against 42% with chunk search, and none of the structures invented answers to made-up ones.
 5. What files contain is narrow. Completing a person needs questions, and the questions need to be planned, not just ranked.
 
@@ -119,6 +119,21 @@ about things that never happened.
   with chunk search 8; with the card alone 2. A clone that knows when it has a precedent is more useful than its raw accuracy says.
 - On plain questions about the person the structures differ sharply: the graph answers 92%, chunk search 42%, the card alone 0%.
 - No structure invented an answer to any of the 10 made-up questions. The instruction to say "no record" held in this test.
+
+**Second run, all 54 usable items, with per-item outcomes.**
+
+| Structure | Decision accuracy | Confident predictions (all correct) | Accuracy on the 10 items a stranger got wrong |
+|---|---|---|---|
+| none | 0.81 | 0 of 54 | 0 of 10 (by construction) |
+| persona card | 0.87 | 1 | 4 |
+| card + chunk search | 0.81 | 12 | 4 |
+| card + graph | 0.85 | 20 | 6 |
+| card + graph + text (shipped) | 0.87 | 21 | 7 |
+
+Overall accuracy again does not separate the structures. The two columns on the right repeat the first run's pattern: more
+confident predictions with the graph, every one of them correct in both runs (15 and 21), and on the items where good sense picks
+wrong, the order is hybrid 7, graph 6, chunks 4, card 4. Ten items chosen by one condition's failures is a small and biased
+sample (any other condition looks better on them by regression alone), so read the order, not the sizes.
 
 **What this means for the design.** The persona card carries the stable part (rules, preferences, voice) and is always in
 context; the graph supplies precedents per question; the prompt tells the clone to report confidence by whether a close precedent
