@@ -1,0 +1,7 @@
+{
+  "name": "doppel",
+  "owner": { "name": "doppel contributors" },
+  "plugins": [
+    { "name": "doppel", "source": "./", "description": "Build a clone of yourself from your own files, then ask it, let it draft, decide and review as you." }
+  ]
+}

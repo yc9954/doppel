@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "doppel"
+version = "0.1.0"
+description = "Build a personal clone from the files on your own computer: collect, structure into a graph, retrieve, and answer as you."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["relate-db>=1.5"]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.60"]
+docs = ["pypdf>=4", "python-docx>=1.1"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+doppel = "doppel.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/doppel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

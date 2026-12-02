@@ -1,0 +1,8 @@
+{
+  "name": "doppel",
+  "version": "0.1.0",
+  "description": "Build a clone of yourself from your own files, then ask it, let it draft, decide and review as you.",
+  "author": { "name": "doppel contributors" },
+  "license": "MIT",
+  "keywords": ["personal-knowledge-graph", "neo4j", "persona", "clone", "memory"]
+}

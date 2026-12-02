@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+.venv/
+# Personal data never belongs in this repository.
+.doppel/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.jsonl
+!tests/fixtures/**/*.jsonl
+local/
+private/
+.neo4j-password
+.env
+.venv/
+.omc/
+__pycache__/
+*.egg-info/
+dist/
+.pytest_cache/
+*.rl
+*.rl-*
