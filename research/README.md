@@ -18,8 +18,8 @@ Short version:
    of the time with no records or with chunk search, 20% with the graph, 28% with graph and text.
 6. Voice comes from samples. Without them 3% of drafts passed for the owner's writing; with ten samples and an instruction not
    to tidy up, 43% did (50% would be indistinguishable).
-7. Extraction is now the weakest link, not retrieval. doppel's own single-pass extraction recovers under half of the decisions
-   a careful multi-pass review found in the same text.
+7. Extraction is now the weakest link, not retrieval. doppel's own single-pass extraction found a decision in 5 of 60 messages
+   known to hold one; treating corrections as decisions raised that to 25, and showing the model the preceding turn to 39.
 8. What files contain is narrow. Completing a person needs questions, and the questions need to be planned, not just ranked.
 
 ## 1. The shape of the ontology
@@ -194,25 +194,34 @@ Everything above used a graph built earlier by a slow, multi-pass, model-assiste
 one pass. We ran `doppel structure` (model extraction) on 210 real messages: 60 known to carry one of the test decisions, 150 at
 random.
 
-| | First prompt | Revised prompt (shipped) |
-|---|---|---|
-| Nodes / relationships | 132 / 146 | 143 / 181 |
-| Relationships with a quote found verbatim in the cited message | 143 of 146 | 176 of 181 |
-| Share that fell outside the core relationships (`RELATES_TO`) | 5.5% | 0.6% |
-| Decision nodes | 5 | 46 |
-| Of 60 messages known to carry a decision: a Decision extracted | 5 | 25 |
-| … any fact extracted | 32 | 38 |
-| Paraphrased question finds the right record (hit@10) | 0.27 | 0.32 |
+| | First prompt | Revised prompt | Revised prompt + preceding turn (shipped) |
+|---|---|---|---|
+| Nodes / relationships | 132 / 146 | 143 / 181 | 255 / 323 |
+| Relationships with a quote found verbatim in the cited message | 143 of 146 | 174 of 181 | 311 of 323 |
+| Share that fell outside the core relationships (`RELATES_TO`) | 5.5% | 0.6% | 3.1% |
+| Decision nodes | 5 | 46 | 72 |
+| … with a reason recorded | 2 | 8 | 21 |
+| … linked to what they concern | 4 | 31 | 50 |
+| Of 60 messages known to carry a decision: a Decision extracted | 5 | 25 | 39 |
+| … any fact extracted | 32 | 38 | 51 |
+| Paraphrased question finds the record of that message (hit@10) | 0.20 | 0.20 | 0.40 |
+
+All three columns were scored by one script on the same 210 messages. In the third, the assistant turn immediately before a
+message was attached as context where one existed (76 of the 210); it is shown to the model as context and never cited.
 
 **Reading.** Precision was good from the start: quotes are real, the closed vocabulary holds. Recall of decisions was terrible.
 The first prompt told the model to skip "one-off instructions", and in conversations with an assistant a person's decisions *are*
-instructions and corrections ("no, do it the other way"). Saying so in the prompt took decisions from 5 to 46. It is still under
-half of what the careful review found, and retrieval on the extracted graph reaches 0.32 where the reviewed graph reaches 0.87.
+instructions and corrections ("no, do it the other way"). Saying so in the prompt took decisions from 5 to 46.
 
-So the ranking of problems is: extraction first, then everything else. Known causes still open: each message was read without
-the conversation around it (the sample had no assistant turns; the product now passes the preceding assistant line as context,
-untested here); messages were cut at 2,000 characters; decisions were rarely linked to the project they concern, which is what
-graph retrieval leans on; only 8 of the 46 decisions came with a reason.
+The second gain came from context. "No, the other one" means nothing alone; with the assistant's previous turn the model can say
+what was rejected and why. Decisions went from 46 to 72, those with a reason from 8 to 21, and retrieval on the extracted graph
+doubled. One bug surfaced here: the context lookup took the nearest earlier turn rather than the one immediately before, which
+would have attached the wrong context; it now takes only the immediately preceding turn.
+
+It is still short of the reviewed graph: a decision is found in 39 of 60 messages, and retrieval reaches 0.40 where the reviewed
+graph reaches 0.87 (that figure counts any cited message of the decision, a slightly easier target). So extraction remains the
+first thing to improve. Still open: messages are cut at 3,000 characters; only the one preceding turn is used, not the thread;
+a third of decisions have no link to a project; 51 of 72 have no reason. One run per column, so small differences are noise.
 
 ## 6. Completing the person: questions
 
@@ -235,8 +244,8 @@ choice but no reason, and all 138 rules of judgement lacked the condition under 
 
 - A decision benchmark of counter-intuitive choices, written from the person's corrections ("no, not that, because…").
 - Embedding retrieval over nodes, compared against the n-gram ranker, with a local model.
-- Extraction recall: read each message with its conversation, add a second pass over messages that yielded nothing, link every
-  decision to its project, and measure against the reviewed graph again.
+- Extraction recall: give the model more of the thread than one preceding turn, add a second pass over messages that yielded
+  nothing, link every decision to its project, and measure against the reviewed graph again.
 - Voice in registers other than chat, once the person supplies samples.
 
 ## Reproducing

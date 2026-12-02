@@ -131,7 +131,7 @@ repository contains no personal data, and its tests run on a fictional person.
 ## Limits
 
 - The clone is as good as what you wrote down. Areas you never write about are empty until you answer `doppel interview`.
-- Extraction is the weakest part. With a model, one pass found under half of the decisions a careful review found in the same
+- Extraction is the weakest part. With a model, one pass found about two thirds of the decisions a careful review found in the same
   text ([research](research/README.md), section 5). Without a model it is pattern-based and coarser still.
 - Drafts fooled a judge 43% of the time against real messages (50% would be indistinguishable), measured on chat messages only.
 - Retrieval was tuned on one person's graph (mostly Korean, mostly work decisions). Neural embeddings were not tested.
