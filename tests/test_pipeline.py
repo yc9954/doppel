@@ -116,3 +116,24 @@ def test_cli_smoke(built, capsys):
     cli.main(["status"]); cli.main(["gaps", "--limit", "5"]); cli.main(["context", "PostgreSQL"])
     out = capsys.readouterr().out
     assert "Persona card" in out and "Questions that would complete" in out
+
+
+def test_mcp_server_answers_from_the_records(built):
+    import io, json
+    from doppel import mcp
+    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "doppel_context", "arguments": {"query": "Postgres"}}},
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "doppel_gaps", "arguments": {"limit": 3}}},
+            {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "nope", "arguments": {}}}]
+    out = io.StringIO()
+    mcp.serve(io.StringIO("\n".join(json.dumps(m) for m in msgs) + "\n"), out)
+    r = {x["id"]: x for x in map(json.loads, out.getvalue().splitlines())}
+    assert len(r) == 5                                   # the notification gets no reply
+    assert r[1]["result"]["serverInfo"]["name"] == "doppel"
+    assert {t["name"] for t in r[2]["result"]["tools"]} >= {"doppel_context", "doppel_gaps", "doppel_answer"}
+    text = r[3]["result"]["content"][0]["text"]
+    assert "Persona card: Mina Park" in text and "## Records\n[1]" in text
+    assert not r[4]["result"]["isError"] and "?" in r[4]["result"]["content"][0]["text"]
+    assert r[5]["error"]["code"] == -32602

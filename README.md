@@ -86,8 +86,17 @@ beat chunk search by a wide margin in testing; the numbers and the dead ends are
 `persona.md`, `config.json`. `doppel forget` deletes all of it.
 
 Other homes for the graph: `doppel init --backend neo4j` (a Neo4j server you already run; `doppel neo4j --docker` starts one) or
-`--backend sqlite`. With the `relate` CLI installed, `doppel serve` exposes the graph over MCP, Bolt and HTTP so agents and graph
-browsers can query it directly.
+`--backend sqlite`. **For agents.** `doppel mcp` is an MCP server over stdio with no extra install: `doppel_context` (persona card and cited
+records for a question), `doppel_persona`, `doppel_gaps`, `doppel_answer`, `doppel_status`. It never calls a model; the agent
+does the talking from the records. The Claude Code plugin registers it automatically. Elsewhere:
+
+```json
+{"mcpServers": {"doppel": {"command": "doppel", "args": ["mcp"]}}}
+```
+
+For raw Cypher instead, install the `relate` CLI and run `doppel serve`: the graph over MCP, Bolt and HTTP for graph browsers
+and drivers. It listens on localhost only and asks for the credential it writes to `~/.doppel/graph.rl.auth-token` (`user:token`);
+`--read-only` refuses writes.
 
 ## Language model
 

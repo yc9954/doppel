@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "doppel": { "command": "doppel", "args": ["mcp"] }
+  }
+}

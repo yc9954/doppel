@@ -79,9 +79,16 @@ def cmd_serve(a):
         sys.exit("The `relate` command is not installed. See https://relatedb.ai (curl -sSfL https://relatedb.ai/install.sh | bash).")
     cmd = ["relate", "serve", "--database", str(config.path("graph.rl")), "--mcp", str(a.mcp), "--bolt", str(a.bolt), "--http", str(a.http)]
     if a.read_only:
-        cmd.insert(1, "--read-only")
-    print(" ".join(cmd) + "\n(While this runs, other doppel commands cannot write to the graph.)")
+        cmd.append("--read-only")
+    print(" ".join(cmd) + "\n(While this runs, other doppel commands cannot write to the graph. "
+          f"Credential: {config.path('graph.rl')}.auth-token, as user:token.)")
     os.execvp(cmd[0], cmd)
+
+
+def cmd_mcp(a):
+    """Speak MCP over stdio: the clone's records as tools for any agent. No model call, no extra install."""
+    from . import mcp
+    mcp.serve()
 
 
 def cmd_scan(a):
@@ -270,6 +277,7 @@ def main(argv=None):
     s = sub.add_parser("serve", help="serve the graph over MCP, Bolt and HTTP (needs the relate CLI)")
     s.add_argument("--mcp", type=int, default=7475); s.add_argument("--bolt", type=int, default=7688)
     s.add_argument("--http", type=int, default=7476); s.add_argument("--read-only", action="store_true"); s.set_defaults(f=cmd_serve)
+    s = sub.add_parser("mcp", help="MCP server over stdio: records, persona and gaps as tools for agents"); s.set_defaults(f=cmd_mcp)
     s = sub.add_parser("scan", help="list the files worth reading"); s.add_argument("--root", action="append"); s.set_defaults(f=cmd_scan)
     s = sub.add_parser("collect", help="read the files into units of text, secrets removed"); s.set_defaults(f=cmd_collect)
     s = sub.add_parser("structure", help="turn text into the person graph"); s.add_argument("--limit", type=int, default=100000)
